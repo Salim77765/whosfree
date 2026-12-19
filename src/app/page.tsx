@@ -169,6 +169,37 @@ export default function Home() {
     };
   }, [selectedId, selected?.waves]);
 
+  // auto-draw route from my location to the selected vibe
+  useEffect(() => {
+    if (!selected || !loc) {
+      if (!selected) setRoute(null);
+      return;
+    }
+    let cancelled = false;
+    setRouteLoading(true);
+    fetch(
+      `/api/directions?fromLat=${loc.lat}&fromLng=${loc.lng}&toLat=${selected.lat}&toLng=${selected.lng}`
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d?.coordinates) {
+          setRoute({
+            coordinates: d.coordinates,
+            distanceM: d.distanceM,
+            durationS: d.durationS,
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setRouteLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, loc?.lat, loc?.lng, selected?.lat, selected?.lng]);
+
   const showRoute = async (index: number, w: Waver) => {
     if (!selected || routeLoading) return;
     if (activeWaver === index) {
