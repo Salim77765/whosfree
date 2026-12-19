@@ -8,7 +8,8 @@ Who's Free is a location-based social app that lets users post what they're doin
 
 ## Environment Variables
 
-- `FREEROUTE_API_KEY` — FreeRoute API key used server-side by `/api/directions` to draw routes from waver to vibe. Set it in `.env.local` for dev and in Railway service variables for production.
+- `ORS_API_KEY` — OpenRouteService key (get one at openrouteservice.org). Tried first for `/api/directions`; global OSM coverage.
+- `FREEROUTE_API_KEY` — FreeRoute key, used as fallback when ORS fails or isn't set. FreeRoute only covers US/Canada.
 
 ## Building the Android APK
 
