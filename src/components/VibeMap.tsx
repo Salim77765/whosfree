@@ -13,17 +13,18 @@ maplibregl.setWorkerUrl(WORKER_URL);
 
 export interface RouteLine {
   coordinates: [number, number][]; // [lng, lat]
+  color: string;
 }
 
 interface Props {
   vibes: PublicVibe[];
   userLocation: { lat: number; lng: number } | null;
   selectedId: string | null;
-  route?: RouteLine | null;
+  routes?: RouteLine[] | null;
   onSelect: (id: string | null) => void;
 }
 
-export default function VibeMap({ vibes, userLocation, selectedId, route, onSelect }: Props) {
+export default function VibeMap({ vibes, userLocation, selectedId, routes, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const markersRef = useRef(new Map<string, maplibregl.Marker>());
@@ -124,7 +125,7 @@ export default function VibeMap({ vibes, userLocation, selectedId, route, onSele
     }
   }, [selectedId, vibes]);
 
-  // draw/clear the route line
+  // draw/clear route lines
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -132,46 +133,46 @@ export default function VibeMap({ vibes, userLocation, selectedId, route, onSele
     const apply = () => {
       const m = mapRef.current;
       if (!m || !m.isStyleLoaded()) return;
-      const existing = m.getSource("route") as maplibregl.GeoJSONSource | undefined;
-      if (route && route.coordinates.length > 1) {
-        const geojson: GeoJSON.Feature<GeoJSON.LineString> = {
+      const features: GeoJSON.Feature<GeoJSON.LineString>[] = (routes ?? [])
+        .filter((r) => r.coordinates.length > 1)
+        .map((r) => ({
           type: "Feature",
-          properties: {},
-          geometry: { type: "LineString", coordinates: route.coordinates },
-        };
-        if (existing) {
-          existing.setData(geojson);
-        } else {
-          m.addSource("route", { type: "geojson", data: geojson });
-          m.addLayer({
-            id: "route-line",
-            type: "line",
-            source: "route",
-            layout: { "line-cap": "round", "line-join": "round" },
-            paint: {
-              "line-color": "#38bdf8",
-              "line-width": 4,
-              "line-opacity": 0.9,
-            },
-          });
-          m.addLayer({
-            id: "route-casing",
-            type: "line",
-            source: "route",
-            layout: { "line-cap": "round", "line-join": "round" },
-            paint: {
-              "line-color": "#0b0d10",
-              "line-width": 7,
-              "line-opacity": 0.6,
-            },
-          });
-          // keep casing under the colored line
-          m.moveLayer("route-line");
-          m.moveLayer("route-casing", "route-line");
-        }
-      } else if (existing) {
-        existing.setData({ type: "FeatureCollection", features: [] });
+          properties: { color: r.color },
+          geometry: { type: "LineString", coordinates: r.coordinates },
+        }));
+      const data: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+        type: "FeatureCollection",
+        features,
+      };
+      const existing = m.getSource("routes") as maplibregl.GeoJSONSource | undefined;
+      if (existing) {
+        existing.setData(data);
+        return;
       }
+      if (features.length === 0) return;
+      m.addSource("routes", { type: "geojson", data });
+      m.addLayer({
+        id: "routes-casing",
+        type: "line",
+        source: "routes",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": "#0b0d10",
+          "line-width": 7,
+          "line-opacity": 0.6,
+        },
+      });
+      m.addLayer({
+        id: "routes-line",
+        type: "line",
+        source: "routes",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-color": ["get", "color"],
+          "line-width": 4,
+          "line-opacity": 0.9,
+        },
+      });
     };
 
     if (map.isStyleLoaded()) {
@@ -180,7 +181,7 @@ export default function VibeMap({ vibes, userLocation, selectedId, route, onSele
       map.once("load", apply);
       map.once("styledata", apply);
     }
-  }, [route]);
+  }, [routes]);
 
   // you-are-here marker
   useEffect(() => {

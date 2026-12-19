@@ -51,9 +51,9 @@ export default function Home() {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [wavers, setWavers] = useState<Waver[]>([]);
-  const [activeWaver, setActiveWaver] = useState<number | null>(null);
-  const [route, setRoute] = useState<(RouteLine & { distanceM: number | null; durationS: number | null }) | null>(null);
-  const [routeLoading, setRouteLoading] = useState(false);
+  const [userRoute, setUserRoute] = useState<{ coordinates: [number, number][]; distanceM: number | null; durationS: number | null } | null>(null);
+  const [waverRoutes, setWaverRoutes] = useState<RouteLine[]>([]);
+  const [waverMeta, setWaverMeta] = useState<({ distanceM: number | null; durationS: number | null } | null)[]>([]);
   const waveCountsRef = useRef<Map<string, number>>(new Map());
   const vibesLoadedRef = useRef(false);
 
@@ -154,8 +154,9 @@ export default function Home() {
   // load waver locations when a vibe is selected
   useEffect(() => {
     setWavers([]);
-    setActiveWaver(null);
-    setRoute(null);
+    setWaverRoutes([]);
+    setWaverMeta([]);
+    setUserRoute(null);
     if (!selectedId) return;
     let cancelled = false;
     fetch(`/api/vibes/${selectedId}/waves`)
@@ -169,66 +170,80 @@ export default function Home() {
     };
   }, [selectedId, selected?.waves]);
 
+  const fetchDirections = useCallback(
+    async (
+      fromLat: number,
+      fromLng: number,
+      toLat: number,
+      toLng: number
+    ): Promise<{ coordinates: [number, number][]; distanceM: number | null; durationS: number | null } | null> => {
+      const res = await fetch(
+        `/api/directions?fromLat=${fromLat}&fromLng=${fromLng}&toLat=${toLat}&toLng=${toLng}`
+      );
+      if (!res.ok) return null;
+      return res.json();
+    },
+    []
+  );
+
   // auto-draw route from my location to the selected vibe
   useEffect(() => {
-    if (!selected || !loc) {
-      if (!selected) setRoute(null);
-      return;
-    }
+    setUserRoute(null);
+    if (!selected || !loc) return;
     let cancelled = false;
-    setRouteLoading(true);
-    fetch(
-      `/api/directions?fromLat=${loc.lat}&fromLng=${loc.lng}&toLat=${selected.lat}&toLng=${selected.lng}`
-    )
-      .then((r) => (r.ok ? r.json() : null))
+    fetchDirections(loc.lat, loc.lng, selected.lat, selected.lng)
       .then((d) => {
         if (!cancelled && d?.coordinates) {
-          setRoute({
+          setUserRoute({
             coordinates: d.coordinates,
             distanceM: d.distanceM,
             durationS: d.durationS,
           });
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setRouteLoading(false);
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, loc?.lat, loc?.lng, selected?.lat, selected?.lng]);
+  }, [selectedId, loc?.lat, loc?.lng, selected?.lat, selected?.lng, fetchDirections]);
 
-  const showRoute = async (index: number, w: Waver) => {
-    if (!selected || routeLoading) return;
-    if (activeWaver === index) {
-      setActiveWaver(null);
-      setRoute(null);
-      return;
-    }
-    setRouteLoading(true);
-    try {
-      const res = await fetch(
-        `/api/directions?fromLat=${w.lat}&fromLng=${w.lng}&toLat=${selected.lat}&toLng=${selected.lng}`
-      );
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast(data.error ?? "Couldn't load route");
-        return;
+  // auto-draw routes from each waver to the vibe (max 5)
+  useEffect(() => {
+    setWaverRoutes([]);
+    setWaverMeta([]);
+    if (!selected || wavers.length === 0) return;
+    const color = CATEGORY_COLORS[selected.category];
+    let cancelled = false;
+    const top = wavers.slice(0, 5);
+    Promise.allSettled(
+      top.map((w) => fetchDirections(w.lat, w.lng, selected.lat, selected.lng))
+    ).then((results) => {
+      if (cancelled) return;
+      const lines: RouteLine[] = [];
+      const metas: ({ distanceM: number | null; durationS: number | null } | null)[] = [];
+      for (const r of results) {
+        const d = r.status === "fulfilled" ? r.value : null;
+        if (d?.coordinates) {
+          lines.push({ coordinates: d.coordinates, color });
+          metas.push({ distanceM: d.distanceM ?? null, durationS: d.durationS ?? null });
+        } else {
+          metas.push(null);
+        }
       }
-      setRoute({
-        coordinates: data.coordinates,
-        distanceM: data.distanceM,
-        durationS: data.durationS,
-      });
-      setActiveWaver(index);
-    } catch {
-      showToast("Couldn't load route");
-    } finally {
-      setRouteLoading(false);
-    }
-  };
+      setWaverRoutes(lines);
+      setWaverMeta(metas);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId, wavers, selected?.lat, selected?.lng, selected?.category, fetchDirections]);
+
+  const allRoutes: RouteLine[] = [
+    ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#38bdf8" }] : []),
+    ...waverRoutes,
+  ];
 
   const sendReport = async (vibe: PublicVibe, reason: ReportReason) => {
     try {
@@ -331,7 +346,7 @@ export default function Home() {
         vibes={vibes}
         userLocation={loc}
         selectedId={selectedId}
-        route={route}
+        routes={allRoutes}
         onSelect={(id) => {
           setSelectedId(id);
           setDeleteArmed(false);
@@ -447,40 +462,40 @@ export default function Home() {
               </button>
             </div>
 
-            {/* waver routes */}
+            {/* waver routes — always visible on the map */}
             {wavers.length > 0 && (
               <div className="mt-4 border-t border-white/5 pt-3">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-white/40">
-                  {wavers.length} wave{wavers.length === 1 ? "" : "s"} — tap for route
+                  {wavers.length} wave{wavers.length === 1 ? "" : "s"} — routes shown
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {wavers.map((w, i) => {
+                  {wavers.slice(0, 5).map((w, i) => {
                     const km = distanceKm(w.lat, w.lng, selected.lat, selected.lng);
-                    const active = activeWaver === i;
+                    const meta = waverMeta[i];
                     return (
-                      <button
+                      <span
                         key={i}
-                        onClick={() => showRoute(i, w)}
-                        disabled={routeLoading}
-                        className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                          active
-                            ? "bg-sky-400/20 text-sky-300"
-                            : "bg-white/10 text-white/70 hover:bg-white/15"
-                        }`}
+                        className="rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/70"
                       >
                         #{i + 1} · {distanceLabel(km)}
-                        {active && route?.durationS != null && ` · ${durationLabel(route.durationS)}`}
-                      </button>
+                        {meta?.durationS != null && ` · ${durationLabel(meta.durationS)}`}
+                      </span>
                     );
                   })}
+                  {wavers.length > 5 && (
+                    <span className="rounded-full bg-white/5 px-3 py-1.5 text-xs text-white/40">
+                      +{wavers.length - 5} more
+                    </span>
+                  )}
                 </div>
-                {route && route.distanceM != null && (
-                  <p className="mt-2 text-[11px] text-white/40">
-                    Route: {distanceLabel(route.distanceM / 1000)}
-                    {route.durationS != null && ` · ${durationLabel(route.durationS)}`}
-                  </p>
-                )}
               </div>
+            )}
+
+            {userRoute && userRoute.distanceM != null && (
+              <p className="mt-2 text-[11px] text-white/40">
+                Your route: {distanceLabel(userRoute.distanceM / 1000)}
+                {userRoute.durationS != null && ` · ${durationLabel(userRoute.durationS)}`}
+              </p>
             )}
 
             <VibeThread vibeId={selected.id} showToast={showToast} />
