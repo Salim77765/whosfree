@@ -241,7 +241,7 @@ export default function Home() {
   }, [selectedId, wavers, selected?.lat, selected?.lng, selected?.category, fetchDirections]);
 
   const allRoutes: RouteLine[] = [
-    ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#38bdf8" }] : []),
+    ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#7c3aed" }] : []),
     ...waverRoutes,
   ];
 
