@@ -28,16 +28,13 @@ async function routeORS(
   to: [number, number],
   apiKey: string
 ): Promise<RouteResult | null> {
-  const res = await fetch(`${ORS_URL}/${profile}`, {
+  const res = await fetch(`${ORS_URL}/${profile}/geojson`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
     },
-    body: JSON.stringify({
-      coordinates: [from, to],
-      format: "geojson",
-    }),
+    body: JSON.stringify({ coordinates: [from, to] }),
   });
   if (!res.ok) return null;
 
@@ -46,13 +43,18 @@ async function routeORS(
   const coords = feature?.geometry?.coordinates;
   if (!Array.isArray(coords) || coords.length === 0) return null;
 
-  // ORS geojson has per-segment distance/duration in properties.segments
+  // ORS geojson exposes totals in properties.summary, per-leg detail in segments
+  const summary = feature?.properties?.summary ?? {};
   const segments = feature?.properties?.segments;
-  let distanceM: number | null = null;
-  let durationS: number | null = null;
-  if (Array.isArray(segments) && segments.length > 0) {
-    distanceM = segments.reduce((s: number, seg: { distance?: number }) => s + (seg.distance ?? 0), 0);
-    durationS = segments.reduce((s: number, seg: { duration?: number }) => s + (seg.duration ?? 0), 0);
+  let distanceM: number | null = summary.distance ?? null;
+  let durationS: number | null = summary.duration ?? null;
+  if ((distanceM == null || durationS == null) && Array.isArray(segments) && segments.length > 0) {
+    if (distanceM == null) {
+      distanceM = segments.reduce((s: number, seg: { distance?: number }) => s + (seg.distance ?? 0), 0);
+    }
+    if (durationS == null) {
+      durationS = segments.reduce((s: number, seg: { duration?: number }) => s + (seg.duration ?? 0), 0);
+    }
   }
   if (distanceM == null) {
     distanceM = coords.reduce(
