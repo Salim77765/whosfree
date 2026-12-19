@@ -1,28 +1,28 @@
-import type { CapacitorConfig } from "@capacitor/cli";
+import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: "com.whosfree.app",
+  appId: 'com.whosfree.app',
   appName: "who's free",
-  webDir: "public",
+  webDir: 'public',
   server: {
-    url: "https://whosfree-production.up.railway.app",
+    url: 'https://whosfree-production.up.railway.app',
     cleartext: false,
   },
   android: {
     allowMixedContent: false,
   },
   ios: {
-    contentInset: "always",
+    contentInset: 'always',
   },
   plugins: {
     SplashScreen: {
       launchShowDuration: 800,
-      backgroundColor: "#0b0d10",
+      backgroundColor: '#0b0d10',
       showSpinner: false,
     },
     StatusBar: {
-      style: "DARK",
-      backgroundColor: "#0b0d10",
+      style: 'DARK',
+      backgroundColor: '#0b0d10',
     },
   },
 };
