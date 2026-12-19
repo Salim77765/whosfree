@@ -222,15 +222,20 @@ export default function Home() {
       if (cancelled) return;
       const lines: RouteLine[] = [];
       const metas: ({ distanceM: number | null; durationS: number | null } | null)[] = [];
-      for (const r of results) {
+      results.forEach((r, i) => {
         const d = r.status === "fulfilled" ? r.value : null;
-        if (d?.coordinates) {
+        // skip duplicate line when the waver is at the viewer's location —
+        // the viewer's own purple route already covers it
+        const w = top[i];
+        const nearViewer =
+          loc != null && distanceKm(w.lat, w.lng, loc.lat, loc.lng) < 0.15;
+        if (d?.coordinates && !nearViewer) {
           lines.push({ coordinates: d.coordinates, color });
-          metas.push({ distanceM: d.distanceM ?? null, durationS: d.durationS ?? null });
-        } else {
-          metas.push(null);
         }
-      }
+        metas.push(
+          d ? { distanceM: d.distanceM ?? null, durationS: d.durationS ?? null } : null
+        );
+      });
       setWaverRoutes(lines);
       setWaverMeta(metas);
     });
@@ -238,11 +243,12 @@ export default function Home() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, wavers, selected?.lat, selected?.lng, selected?.category, fetchDirections]);
+  }, [selectedId, wavers, selected?.lat, selected?.lng, selected?.category, loc?.lat, loc?.lng, fetchDirections]);
 
+  // waver lines first, viewer's purple route last so it renders on top
   const allRoutes: RouteLine[] = [
-    ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#7c3aed" }] : []),
     ...waverRoutes,
+    ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#7c3aed" }] : []),
   ];
 
   const sendReport = async (vibe: PublicVibe, reason: ReportReason) => {
