@@ -4,7 +4,11 @@ Native Android and iOS applications built with Capacitor.
 
 ## App Overview
 
-Who's Free is a location-based social app that lets users post what they're doing nearby and see spontaneous activities around them. The app loads a live web interface inside a native shell with enhanced geolocation support.
+Who's Free is a location-based social app that lets users post what they're doing nearby and see spontaneous activities around them. The web app (Next.js, in `src/`) is deployed on Railway; the native shell loads it in a WebView.
+
+## Environment Variables
+
+- `FREEROUTE_API_KEY` — FreeRoute API key used server-side by `/api/directions` to draw routes from waver to vibe. Set it in `.env.local` for dev and in Railway service variables for production.
 
 ## Building the Android APK
 
@@ -76,6 +80,7 @@ Build and run from Xcode. For App Store distribution, you'll need an Apple Devel
 
 ## Project Structure
 
+- `src/` - Next.js web app (deployed on Railway)
 - `android/` - Android native project (Gradle-based)
 - `ios/` - iOS native project (Xcode)
 - `capacitor.config.ts` - Capacitor configuration (app URL, plugins, settings)

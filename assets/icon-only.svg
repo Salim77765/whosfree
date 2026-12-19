@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 432">
+  <rect width="432" height="432" fill="#0b0d10"/>
+  <svg x="0" y="0" width="432" height="432" viewBox="0 0 432 432">
+    <defs>
+      <linearGradient id="pinGrad" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f4f4f5"/>
+        <stop offset="1" stop-color="#a1a1aa"/>
+      </linearGradient>
+      <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#d4d4d8" stop-opacity="0.22"/>
+        <stop offset="1" stop-color="#d4d4d8" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="216" cy="216" r="150" fill="url(#glow)"/>
+    <circle cx="216" cy="216" r="122" fill="none" stroke="#e4e4e7" stroke-opacity="0.22" stroke-width="5"/>
+    <circle cx="216" cy="216" r="98" fill="none" stroke="#e4e4e7" stroke-opacity="0.35" stroke-width="4"/>
+    <circle cx="105" cy="150" r="26" fill="#38bdf8" fill-opacity="0.14"/>
+    <circle cx="105" cy="150" r="15" fill="#38bdf8" fill-opacity="0.85"/>
+    <circle cx="326" cy="278" r="22" fill="#4ade80" fill-opacity="0.14"/>
+    <circle cx="326" cy="278" r="13" fill="#4ade80" fill-opacity="0.85"/>
+    <circle cx="298" cy="132" r="18" fill="#a78bfa" fill-opacity="0.14"/>
+    <circle cx="298" cy="132" r="10" fill="#a78bfa" fill-opacity="0.85"/>
+    <path d="M 216 335 L 160.9 251.3 A 72 72 0 1 1 271.1 251.3 Z" fill="url(#pinGrad)"/>
+    <circle cx="216" cy="212" r="30" fill="#0b0d10"/>
+  </svg>
+</svg>
