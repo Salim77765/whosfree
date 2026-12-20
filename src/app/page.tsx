@@ -54,6 +54,7 @@ export default function Home() {
   const [userRoute, setUserRoute] = useState<{ coordinates: [number, number][]; distanceM: number | null; durationS: number | null } | null>(null);
   const [waverRoutes, setWaverRoutes] = useState<RouteLine[]>([]);
   const [waverMeta, setWaverMeta] = useState<({ distanceM: number | null; durationS: number | null } | null)[]>([]);
+  const [wavedRoutes, setWavedRoutes] = useState<RouteLine[]>([]);
   const waveCountsRef = useRef<Map<string, number>>(new Map());
   const vibesLoadedRef = useRef(false);
 
@@ -245,8 +246,41 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, wavers, selected?.lat, selected?.lng, selected?.category, loc?.lat, loc?.lng, fetchDirections]);
 
+  // persistent routes for every vibe I've waved (max 8), purple like my route
+  const wavedKey = vibes
+    .filter((v) => v.waved)
+    .map((v) => v.id)
+    .sort()
+    .join(",");
+  useEffect(() => {
+    if (!loc) {
+      setWavedRoutes([]);
+      return;
+    }
+    const targets = vibes.filter((v) => v.waved && v.id !== selectedId).slice(0, 8);
+    let cancelled = false;
+    Promise.allSettled(
+      targets.map((v) => fetchDirections(loc.lat, loc.lng, v.lat, v.lng))
+    ).then((results) => {
+      if (cancelled) return;
+      const lines: RouteLine[] = [];
+      for (const r of results) {
+        const d = r.status === "fulfilled" ? r.value : null;
+        if (d?.coordinates) {
+          lines.push({ coordinates: d.coordinates, color: "#7c3aed" });
+        }
+      }
+      setWavedRoutes(lines);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wavedKey, loc?.lat, loc?.lng, selectedId, fetchDirections]);
+
   // waver lines first, viewer's purple route last so it renders on top
   const allRoutes: RouteLine[] = [
+    ...wavedRoutes,
     ...waverRoutes,
     ...(userRoute ? [{ coordinates: userRoute.coordinates, color: "#7c3aed" }] : []),
   ];
